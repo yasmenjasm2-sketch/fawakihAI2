@@ -1029,15 +1029,68 @@
     }
 
     /* ============================================
-       🧠 Groq — مفتاح واحد
+       🔐 تحميل مفتاح الذكاء الاصطناعي من Firebase
+       ============================================ */
+    const AI_KEY_PATH = "config/ai_key";
+    const AI_KEY_CACHE_KEY = "ai_api_key_cache";
+    let _keyLastLoaded = 0;
+    let _keyLoadInProgress = false;
+
+    async function loadKeyFromFirebase(force) {
+        if (_keyLoadInProgress) return !!GROQ_API_KEY;
+        // إذا كان محمّل من أقل من دقيقة وليس force، نعتبره طازجاً
+        if (!force && GROQ_API_KEY && (Date.now() - _keyLastLoaded) < 60000) {
+            return true;
+        }
+        _keyLoadInProgress = true;
+        try {
+            const res = await fetch(`${FIREBASE_URL}/${AI_KEY_PATH}.json?auth=${_gfk()}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.key && typeof data.key === "string" && data.key.length > 10) {
+                    GROQ_API_KEY = data.key;
+                    _keyLastLoaded = Date.now();
+                    try { localStorage.setItem(AI_KEY_CACHE_KEY, data.key); } catch(e) {}
+                    return true;
+                }
+            }
+        } catch (e) {
+            // تجاهل الأخطاء، نستخدم الكاش
+        } finally {
+            _keyLoadInProgress = false;
+        }
+
+        // Fallback إلى الكاش المحلي
+        if (!GROQ_API_KEY) {
+            try {
+                const cached = localStorage.getItem(AI_KEY_CACHE_KEY);
+                if (cached && cached.length > 10) {
+                    GROQ_API_KEY = cached;
+                    return true;
+                }
+            } catch (e) {}
+        }
+        return !!GROQ_API_KEY;
+    }
+
+    /* ============================================
+       🧠 Groq
        ============================================ */
     const GROQ_LIST_URL = "https://api.groq.com/openai/v1/models";
     const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 
-    const GROQ_API_KEY = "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";
+    let GROQ_API_KEY = null;
 
     function getKey() {
-        return GROQ_API_KEY;
+        if (GROQ_API_KEY && GROQ_API_KEY.length > 10) return GROQ_API_KEY;
+        try {
+            const cached = localStorage.getItem(AI_KEY_CACHE_KEY);
+            if (cached && cached.length > 10) {
+                GROQ_API_KEY = cached;
+                return GROQ_API_KEY;
+            }
+        } catch (e) {}
+        return GROQ_API_KEY || "";
     }
 
     /* ============================================
@@ -1243,6 +1296,11 @@
     async function syncFromCloud() {
         showToast("جاري المزامنة...");
         const ok = await fbLoadChat();
+        // إعادة تحميل مفتاح AI من Firebase أيضاً
+        await loadKeyFromFirebase(true);
+        aiReady = false;
+        aiRetryCount = 0;
+        await initializeAI();
         if (ok) {
             updateHeaderMode();
             renderTickets();
@@ -1267,6 +1325,9 @@
             deviceId = "WEB-" + Math.random().toString(36).substr(2, 9).toUpperCase();
             localStorage.setItem("device_id", deviceId);
         }
+
+        // 🔑 تحميل مفتاح الذكاء الاصطناعي من Firebase أولاً
+        await loadKeyFromFirebase(true);
 
         try { await fbLoadChat(); } catch (e) { console.warn("Init load failed:", e); }
 
@@ -1384,9 +1445,17 @@
     }
 
     /* ============================================
-       🧠 AI Init (مفتاح واحد)
+       🧠 AI Init — يقرأ المفتاح من Firebase تلقائياً
        ============================================ */
     async function initializeAI() {
+        // إذا لا يوجد مفتاح محلي، حاول تحميله من Firebase
+        if (!getKey()) {
+            const loaded = await loadKeyFromFirebase(true);
+            if (!loaded) {
+                console.warn("[AI] لا يوجد مفتاح API — يرجى ضبط المفتاح من admin-key.html");
+                return false;
+            }
+        }
         try {
             const response = await fetch(GROQ_LIST_URL, {
                 headers: { "Authorization": `Bearer ${getKey()}` }
@@ -1408,6 +1477,9 @@
                     console.log("[AI] Ready:", currentAIModel);
                     return true;
                 }
+            } else if (response.status === 401 || response.status === 403) {
+                console.warn("[AI] مفتاح API غير صالح أو منتهي");
+                return false;
             }
         } catch (e) {
             console.warn("[AI] Init failed:", e);
@@ -1416,7 +1488,7 @@
     }
 
     /* ============================================
-       🤖 Streaming Request (مفتاح واحد)
+       🤖 Streaming Request
        ============================================ */
     async function streamRequest(model, messages, onChunk) {
         const response = await fetch(GROQ_CHAT_URL, {
@@ -1483,9 +1555,9 @@
     }
 
     /* ============================================
-       🤖 Call AI (cache + streaming + model fallback)
+       🤖 Call AI — مع إعادة تحميل المفتاح تلقائياً عند الفشل
        ============================================ */
-    async function callAI(userMessage, onChunk) {
+    async function callAI(userMessage, onChunk, isRetry) {
         const cacheKey = userMessage.trim().toLowerCase();
         if (aiCache.has(cacheKey)) {
             const cached = aiCache.get(cacheKey);
@@ -1494,6 +1566,12 @@
             trimHistory();
             if (onChunk) onChunk(cached, cached);
             return cached;
+        }
+
+        // تأكد من وجود مفتاح
+        if (!getKey()) {
+            const loaded = await loadKeyFromFirebase(true);
+            if (!loaded) throw new Error("NO_API_KEY");
         }
 
         if (!aiReady) {
@@ -1514,6 +1592,7 @@
         const modelAttempts = [currentAIModel, ...aiModels.filter(m => m !== currentAIModel)];
         let streamedAny = false;
         let lastFullText = '';
+        let needsKeyReload = false;
 
         for (const model of modelAttempts) {
             try {
@@ -1533,11 +1612,24 @@
                 if (aiCache.size > AI_CACHE_MAX) aiCache.delete(aiCache.keys().next().value);
                 return result;
             } catch (e) {
+                if (e.status === 401 || e.status === 403) {
+                    needsKeyReload = true;
+                }
                 if (streamedAny && lastFullText) return lastFullText;
                 console.log("[AI] Model failed: " + model + " | " + e.message);
                 continue;
             }
         }
+
+        // 🔄 إذا كانت المشكلة في المفتاح، أعد تحميله من Firebase وحاول مرة أخرى
+        if (needsKeyReload && !isRetry) {
+            console.log("[AI] Attempting key reload from Firebase...");
+            await loadKeyFromFirebase(true);
+            aiReady = false;
+            aiRetryCount = 0;
+            return callAI(userMessage, onChunk, true);
+        }
+
         throw new Error("All models failed");
     }
 
@@ -1601,6 +1693,20 @@
 
         isAdminTyping = true;
         renderTickets();
+
+        // تحقق من وجود المفتاح أولاً
+        if (!getKey()) {
+            const loaded = await loadKeyFromFirebase(true);
+            if (!loaded) {
+                isAdminTyping = false;
+                ticket.adminReply = "عذراً، خدمة الذكاء الاصطناعي غير مهيأة حالياً. يرجى التواصل مع الدعم الفني من الزر أعلى الشاشة.";
+                ticket.isReplied = true;
+                ticket.replyTimestamp = getCurrentTime();
+                renderTickets();
+                scheduleSave();
+                return;
+            }
+        }
 
         // ردود محلية فورية
         if (intent === 'greeting') {
@@ -1692,6 +1798,8 @@
             let errorMsg = "عذراً، حدث خطأ مؤقت. ";
             if (!navigator.onLine) {
                 errorMsg = "يبدو أنك غير متصل بالإنترنت. تحقق من الاتصال وحاول مجدداً.";
+            } else if (e.message && e.message.includes("NO_API_KEY")) {
+                errorMsg = "خدمة الذكاء الاصطناعي غير مهيأة. تواصل مع الدعم الفني.";
             } else if (e.message && e.message.includes("rate")) {
                 errorMsg = "عدد الطلبات كبير حالياً. انتظر ثوانٍ ثم أعد المحاولة.";
             } else if (e.message && e.message.includes("AI not ready")) {
