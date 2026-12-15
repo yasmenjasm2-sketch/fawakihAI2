@@ -1329,45 +1329,96 @@
            ========================================================= */
         .uiverse-corner-trigger {
             position: fixed;
-            bottom: 18px;
-            left: 18px;
+            bottom: 20px;
+            left: 20px;
             z-index: 9500;
-            width: 58px;
-            height: 58px;
-            border-radius: 20px;
-            background: linear-gradient(135deg, rgb(106, 90, 205) 0%, rgb(147, 112, 219) 100%);
-            border: 1px solid rgba(255, 255, 255, 0.45);
-            box-shadow: 0 10px 25px rgba(106, 90, 205, 0.55);
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, rgba(106, 90, 205, 0.95) 0%, rgba(147, 112, 219, 0.95) 100%);
+            border: 1.5px solid rgba(255, 255, 255, 0.45);
+            box-shadow: 0 8px 24px rgba(106, 90, 205, 0.55), inset 0 2px 8px rgba(255, 255, 255, 0.35);
             cursor: pointer;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
-            overflow: hidden;
-            transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.35s ease;
+            gap: 4px;
             padding: 0;
-        }
-
-        .uiverse-corner-trigger:hover {
-            transform: translateY(-4px) scale(1.06);
-            box-shadow: 0 14px 32px rgba(147, 112, 219, 0.75);
+            animation: uiverseTriggerFloat 3s ease-in-out infinite;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s ease;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .uiverse-corner-trigger::before {
             content: "";
             position: absolute;
-            inset: 4px;
-            border-radius: 16px;
-            border-top-left-radius: 100%;
-            background: linear-gradient(0deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.65) 100%);
+            inset: -5px;
+            border-radius: 50%;
+            border: 2px solid rgba(168, 85, 247, 0.65);
+            animation: uiverseTriggerRing 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
             pointer-events: none;
         }
 
-        .uiverse-corner-trigger svg {
-            position: relative;
-            z-index: 2;
-            width: 24px;
-            height: 24px;
-            fill: #3c2f80;
+        .uiverse-corner-trigger:hover {
+            transform: scale(1.1);
+            box-shadow: 0 12px 32px rgba(147, 112, 219, 0.85), inset 0 2px 10px rgba(255, 255, 255, 0.5);
+        }
+
+        .uiverse-corner-trigger:active {
+            transform: scale(0.94);
+        }
+
+        .uiverse-excl-bar {
+            width: 5.5px;
+            height: 17px;
+            border-radius: 999px;
+            background: #ffffff;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.7);
+            animation: uiverseExclBar 2s ease-in-out infinite;
+        }
+
+        .uiverse-excl-dot {
+            width: 6.5px;
+            height: 6.5px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 0 12px rgba(255, 255, 255, 0.95);
+            animation: uiverseExclDot 1.6s ease-in-out infinite;
+        }
+
+        @keyframes uiverseTriggerFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        @keyframes uiverseTriggerRing {
+            0% {
+                transform: scale(0.95);
+                opacity: 0.85;
+            }
+            75%, 100% {
+                transform: scale(1.38);
+                opacity: 0;
+            }
+        }
+
+        @keyframes uiverseExclBar {
+            0%, 100% { transform: translateY(0) scaleY(1); }
+            50% { transform: translateY(-1.5px) scaleY(1.06); }
+        }
+
+        @keyframes uiverseExclDot {
+            0%, 100% {
+                transform: translateY(0) scale(1);
+                opacity: 0.9;
+                box-shadow: 0 0 8px rgba(255, 255, 255, 0.7);
+            }
+            50% {
+                transform: translateY(2px) scale(1.32);
+                opacity: 1;
+                box-shadow: 0 0 16px #ffffff, 0 0 24px rgba(233, 213, 255, 0.9);
+            }
         }
 
         .uiverse-info-overlay {
@@ -1662,6 +1713,7 @@
             fill: #ffffff;
         }
 
+        .uiverse-info-overlay.show .uiverse-info-card,
         .uiverse-info-parent:hover .uiverse-info-card {
             transform: rotate3d(1, -1, 0, 25deg);
             box-shadow:
@@ -1669,23 +1721,28 @@
                 rgba(30, 30, 60, 0.15) 0px 25px 30px 0px;
         }
 
+        .uiverse-info-overlay.show .uiverse-info-card .uiverse-info-bottom .uiverse-info-social-container .uiverse-info-social-button,
         .uiverse-info-parent:hover .uiverse-info-card .uiverse-info-bottom .uiverse-info-social-container .uiverse-info-social-button {
             transform: translate3d(0, 0, 60px);
             box-shadow: rgba(30, 30, 60, 0.25) 5px 20px 10px 0px;
         }
 
+        .uiverse-info-overlay.show .uiverse-info-card .uiverse-info-logo .uiverse-info-circle2,
         .uiverse-info-parent:hover .uiverse-info-card .uiverse-info-logo .uiverse-info-circle2 {
             transform: translate3d(0, 0, 65px);
         }
 
+        .uiverse-info-overlay.show .uiverse-info-card .uiverse-info-logo .uiverse-info-circle3,
         .uiverse-info-parent:hover .uiverse-info-card .uiverse-info-logo .uiverse-info-circle3 {
             transform: translate3d(0, 0, 85px);
         }
 
+        .uiverse-info-overlay.show .uiverse-info-card .uiverse-info-logo .uiverse-info-circle4,
         .uiverse-info-parent:hover .uiverse-info-card .uiverse-info-logo .uiverse-info-circle4 {
             transform: translate3d(0, 0, 105px);
         }
 
+        .uiverse-info-overlay.show .uiverse-info-card .uiverse-info-logo .uiverse-info-circle5,
         .uiverse-info-parent:hover .uiverse-info-card .uiverse-info-logo .uiverse-info-circle5 {
             transform: translate3d(0, 0, 125px);
         }
@@ -2061,9 +2118,8 @@
          زر الزاوية العائم + النافذة الثابتة لبطاقة تعريف التطبيق
          ========================================================= -->
     <button type="button" id="uiverseCornerTrigger" class="uiverse-corner-trigger" title="تعريف عن التطبيق والتواصل" aria-label="تعريف عن التطبيق والتواصل">
-        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
-        </svg>
+        <span class="uiverse-excl-bar"></span>
+        <span class="uiverse-excl-dot"></span>
     </button>
 
     <div id="uiverseInfoOverlay" class="uiverse-info-overlay" aria-hidden="true">
